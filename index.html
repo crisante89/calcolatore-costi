@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#2c3e50">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Calcolatore">
+    <meta name="description" content="App per calcolare il totale dei costi degli articoli">
+    
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect fill='%232c3e50' width='180' height='180'/><text x='50%' y='50%' font-size='100' font-weight='bold' fill='%23e74c3c' text-anchor='middle' dominant-baseline='middle'>₹</text></svg>">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect fill='%232c3e50' width='180' height='180' rx='40'/><text x='50%' y='50%' font-size='100' font-weight='bold' fill='%23e74c3c' text-anchor='middle' dominant-baseline='middle'>₹</text></svg>">
+    
+    <title>Calcolatore Costi</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+        }
+
+        :root {
+            --primary: #2c3e50;
+            --accent: #e74c3c;
+            --accent-light: #ec7063;
+            --success: #27ae60;
+            --bg-light: #ecf0f1;
+            --text: #2c3e50;
+            --text-light: #7f8c8d;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 12px;
+            color: var(--text);
+            padding-top: max(12px, env(safe-area-inset-top));
+            padding-bottom: max(12px, env(safe-area-inset-bottom));
+        }
+
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+            animation: slideUp 0.5s ease-out;
+            display: flex;
+            flex-direction: column;
+            height: calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+            max-height: calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+        }
+
+        @keyframes slideUp {
+            from {
+                transform: translateY(30px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .header {
+            background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+            color: white;
+            padding: 25px 20px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            flex-shrink: 0;
+            padding-top: max(25px, calc(25px + env(safe-area-inset-top)));
+        }
+
+        .header h1 {
+            font-size: 26px;
+            font-weight: 700;
+            margin-bottom: 3px;
+            letter-spacing: -0.5px;
+        }
+
+        .header p {
+            font-size: 13px;
+            opacity: 0.9;
+        }
+
+        .content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .content::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .content::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        .content::-webkit-scrollbar-thumb {
+            background: #bbb;
+            border-radius: 3px;
+        }
+
+        .article-item {
+            background: #f8f9fa;
+            border-left: 4px solid var(--accent);
+            padding: 16px;
+            margin-bottom: 12px;
+            border-radius: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .article-item:active {
+            background: white;
+        }
+
+        .article-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .article-name {
+            font-weight: 600;
+            color: var(--primary);
+            font-size: 14px;
+            flex: 1;
+        }
+
+        .article-price {
+            background: var(--accent);
+            color: white;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-left: 8px;
+        }
+
+        .quantity-control {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        button.qty-btn {
+            background: var(--accent);
+            color: white;
+            border: none;
+            width: 32px;
+            height: 32px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 16px;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        button.qty-btn:active {
+            transform: scale(0.95);
+            opacity: 0.8;
+        }
+
+        input[type="number"] {
+            width: 70px;
+            padding: 8px 12px;
+            border: 2px solid var(--bg-light);
+            border-radius: 6px;
+            text-align: center;
+            font-weight: 600;
+            font-size: 14px;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+
+        input[type="number"]:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(231, 76, 60, 0.1);
+        }
+
+        .article-total {
+            text-align: right;
+            color: var(--success);
+            font-weight: 700;
+            font-size: 14px;
+            margin-top: 8px;
+        }
+
+        .article-total.zero {
+            color: var(--text-light);
+        }
+
+        .footer {
+            background: #f8f9fa;
+            padding: 20px;
+            border-top: 2px solid var(--bg-light);
+            flex-shrink: 0;
+            padding-bottom: max(20px, calc(20px + env(safe-area-inset-bottom)));
+        }
+
+        .total-section {
+            background: white;
+            border-radius: 12px;
+            padding: 18px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+        }
+
+        .total-label {
+            font-size: 12px;
+            color: var(--text-light);
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 600;
+        }
+
+        .total-amount {
+            font-size: 38px;
+            font-weight: 800;
+            color: var(--accent);
+            line-height: 1;
+            margin-bottom: 8px;
+            letter-spacing: -1px;
+        }
+
+        .currency {
+            font-size: 20px;
+            vertical-align: super;
+        }
+
+        .items-count {
+            display: inline-block;
+            background: var(--bg-light);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            color: var(--text-light);
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .reset-btn {
+            flex: 1;
+            background: #95a5a6;
+            color: white;
+            border: none;
+            padding: 10px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 13px;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        .reset-btn:active {
+            opacity: 0.8;
+            transform: scale(0.98);
+        }
+
+        .share-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .share-btn {
+            padding: 10px 8px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            -webkit-user-select: none;
+            user-select: none;
+            white-space: nowrap;
+        }
+
+        .pdf-btn {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            color: white;
+        }
+
+        .whatsapp-btn {
+            background: #25D366;
+            color: white;
+        }
+
+        .email-btn {
+            background: #3498db;
+            color: white;
+        }
+
+        .share-btn:active {
+            opacity: 0.8;
+            transform: scale(0.95);
+        }
+
+        .status-message {
+            text-align: center;
+            padding: 10px;
+            margin-top: 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            display: none;
+        }
+
+        .status-message.show {
+            display: block;
+            animation: fadeInOut 2s ease-in-out;
+        }
+
+        .status-message.success {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        @keyframes fadeInOut {
+            0%, 100% { opacity: 0; }
+            50% { opacity: 1; }
+        }
+
+        #pdfContent {
+            display: none;
+            background: white;
+            padding: 30px;
+            font-family: Arial, sans-serif;
+        }
+
+        .pdf-header {
+            text-align: center;
+            margin-bottom: 30px;
+            border-bottom: 3px solid #2c3e50;
+            padding-bottom: 20px;
+        }
+
+        .pdf-header h1 {
+            margin: 0;
+            color: #2c3e50;
+            font-size: 28px;
+        }
+
+        .pdf-header p {
+            margin: 5px 0 0 0;
+            color: #7f8c8d;
+            font-size: 12px;
+        }
+
+        .pdf-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+
+        .pdf-table th {
+            background: #2c3e50;
+            color: white;
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+        }
+
+        .pdf-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #ecf0f1;
+        }
+
+        .pdf-table tr:nth-child(even) {
+            background: #f8f9fa;
+        }
+
+        .pdf-total {
+            text-align: right;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 2px solid #e74c3c;
+        }
+
+        .pdf-total-amount {
+            font-size: 24px;
+            font-weight: 700;
+            color: #e74c3c;
+        }
+
+        .pdf-date {
+            text-align: right;
+            color: #95a5a6;
+            font-size: 10px;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #ecf0f1;
+        }
+
+        @supports (padding: max(0px)) {
+            body {
+                padding-left: max(12px, env(safe-area-inset-left));
+                padding-right: max(12px, env(safe-area-inset-right));
+            }
+        }
+
+        .install-prompt {
+            background: #2c3e50;
+            color: white;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            font-size: 12px;
+            display: none;
+        }
+
+        .install-prompt.show {
+            display: block;
+            animation: slideDown 0.3s ease-out;
+        }
+
+        @keyframes slideDown {
+            from {
+                transform: translateY(-10px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>💰 Calcolatore Costi</h1>
+            <p>Inserisci le quantità</p>
+        </div>
+
+        <div class="content" id="articlesContainer"></div>
+
+        <div class="footer">
+            <div class="total-section">
+                <div class="total-label">Totale Generale</div>
+                <div class="total-amount">
+                    <span class="currency">€</span><span id="totalAmount">0,00</span>
+                </div>
+                <div class="items-count">
+                    <span id="itemsCount">0</span> articoli
+                </div>
+                <div class="button-group">
+                    <button class="reset-btn" onclick="resetAll()">🔄 Azzera</button>
+                </div>
+                <div class="share-buttons">
+                    <button class="share-btn pdf-btn" onclick="generatePDF()" title="Scarica PDF">📄 PDF</button>
+                    <button class="share-btn whatsapp-btn" onclick="shareWhatsApp()" title="Condividi WhatsApp">💬 WA</button>
+                    <button class="share-btn email-btn" onclick="shareEmail()" title="Condividi Email">📧 Email</button>
+                </div>
+                <div class="status-message" id="statusMessage"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="pdfContent">
+        <div class="pdf-header">
+            <h1>Preventivo Articoli</h1>
+            <p>Generato il: <span id="pdfDate"></span></p>
+        </div>
+        <table class="pdf-table">
+            <thead>
+                <tr>
+                    <th>Articolo</th>
+                    <th style="text-align: center;">Quantità</th>
+                    <th style="text-align: right;">Prezzo Unit.</th>
+                    <th style="text-align: right;">Totale</th>
+                </tr>
+            </thead>
+            <tbody id="pdfTableBody">
+            </tbody>
+        </table>
+        <div class="pdf-total">
+            <div style="margin-bottom: 10px;"><strong>TOTALE GENERALE</strong></div>
+            <div class="pdf-total-amount">€ <span id="pdfTotalAmount">0,00</span></div>
+        </div>
+        <div class="pdf-date">
+            Documento generato automaticamente da Calcolatore Costi
+        </div>
+    </div>
+
+    <script>
+        // Registrazione Service Worker
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js')
+                .then((registration) => {
+                    console.log('Service Worker registrato:', registration);
+                })
+                .catch((err) => {
+                    console.log('Errore Service Worker:', err);
+                });
+        }
+
+        const articles = [
+            { name: 'Bipasso', price: 2.0 },
+            { name: 'Connettore RJ11', price: 4.0 },
+            { name: 'Connettore RJ45 Cat5', price: 4.8 },
+            { name: 'Connettore RJ45 Cat6', price: 7.2 },
+            { name: 'Deviatore', price: 2.0 },
+            { name: 'Falso Posto', price: 0.48 },
+            { name: 'Interruttore', price: 1.6 },
+            { name: 'Invertitore', price: 3.2 },
+            { name: 'Placca 3P Bianca', price: 1.1 },
+            { name: 'Placca 4P Bianca', price: 1.6 },
+            { name: 'Placca 7P Bianca', price: 4.0 },
+            { name: 'Presa USB', price: 13.0 },
+            { name: 'Pulsante', price: 2.0 },
+            { name: 'Pulsante Bipolare', price: 2.88 },
+            { name: 'Pulsante Doppio', price: 2.88 },
+            { name: 'Pulsante Doppio Interblocco', price: 3.6 },
+            { name: 'Pulsante Portanome', price: 4.0 },
+            { name: 'Ronzatore', price: 4.8 },
+            { name: 'Shuko', price: 2.88 },
+            { name: 'Supporto 3P', price: 0.8 },
+            { name: 'Supporto 4P', price: 1.3 },
+            { name: 'Supporto 7P', price: 2.4 },
+            { name: 'Tirante', price: 4.8 },
+            { name: 'TV Maschio', price: 4.8 }
+        ];
+
+        let quantities = {};
+
+        function initializeApp() {
+            articles.forEach((article, index) => {
+                quantities[index] = 0;
+            });
+            renderArticles();
+        }
+
+        function renderArticles() {
+            const container = document.getElementById('articlesContainer');
+            container.innerHTML = articles.map((article, index) => `
+                <div class="article-item">
+                    <div class="article-header">
+                        <span class="article-name">${article.name}</span>
+                        <span class="article-price">€${article.price.toFixed(2)}</span>
+                    </div>
+                    <div class="quantity-control">
+                        <button class="qty-btn" onclick="changeQuantity(${index}, -1)">−</button>
+                        <input type="number" value="${quantities[index]}" 
+                               onchange="setQuantity(${index}, this.value)"
+                               min="0" max="9999" inputmode="numeric">
+                        <button class="qty-btn" onclick="changeQuantity(${index}, 1)">+</button>
+                    </div>
+                    <div class="article-total ${quantities[index] === 0 ? 'zero' : ''}">
+                        € ${(quantities[index] * article.price).toFixed(2)}
+                    </div>
+                </div>
+            `).join('');
+            
+            updateTotal();
+        }
+
+        function changeQuantity(index, delta) {
+            quantities[index] = Math.max(0, quantities[index] + delta);
+            renderArticles();
+        }
+
+        function setQuantity(index, value) {
+            quantities[index] = Math.max(0, parseInt(value) || 0);
+            renderArticles();
+        }
+
+        function updateTotal() {
+            let total = 0;
+            let itemsCount = 0;
+            articles.forEach((article, index) => {
+                const qty = quantities[index];
+                if (qty > 0) itemsCount += qty;
+                total += qty * article.price;
+            });
+
+            document.getElementById('totalAmount').textContent = total.toFixed(2).replace('.', ',');
+            document.getElementById('itemsCount').textContent = itemsCount;
+        }
+
+        function resetAll() {
+            if (confirm('Azzera tutte le quantità?')) {
+                articles.forEach((_, index) => {
+                    quantities[index] = 0;
+                });
+                renderArticles();
+                showStatus('✓ Azzerato!', 'success');
+            }
+        }
+
+        function showStatus(message, type = 'success') {
+            const statusEl = document.getElementById('statusMessage');
+            statusEl.textContent = message;
+            statusEl.className = `status-message show ${type}`;
+            setTimeout(() => {
+                statusEl.classList.remove('show');
+            }, 2000);
+        }
+
+        function generatePDF() {
+            let tableBody = '';
+            let total = 0;
+            articles.forEach((article, index) => {
+                const qty = quantities[index];
+                if (qty > 0) {
+                    const itemTotal = qty * article.price;
+                    total += itemTotal;
+                    tableBody += `
+                        <tr>
+                            <td>${article.name}</td>
+                            <td style="text-align: center;">${qty}</td>
+                            <td style="text-align: right;">€${article.price.toFixed(2)}</td>
+                            <td style="text-align: right;">€${itemTotal.toFixed(2)}</td>
+                        </tr>
+                    `;
+                }
+            });
+
+            if (tableBody === '') {
+                alert('Seleziona almeno un articolo!');
+                return;
+            }
+
+            document.getElementById('pdfTableBody').innerHTML = tableBody;
+            document.getElementById('pdfTotalAmount').textContent = total.toFixed(2).replace('.', ',');
+            
+            const today = new Date();
+            const dateStr = today.toLocaleDateString('it-IT');
+            document.getElementById('pdfDate').textContent = dateStr;
+
+            const element = document.getElementById('pdfContent');
+            const opt = {
+                margin: 10,
+                filename: 'preventivo_articoli.pdf',
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2 },
+                jsPDF: { orientation: 'portrait', unit: 'mm', format: 'a4' }
+            };
+
+            html2pdf().set(opt).from(element).save();
+            showStatus('✓ PDF scaricato!', 'success');
+        }
+
+        function shareWhatsApp() {
+            let total = 0;
+            let message = '*📋 PREVENTIVO ARTICOLI*\n\n';
+            
+            articles.forEach((article, index) => {
+                const qty = quantities[index];
+                if (qty > 0) {
+                    const itemTotal = qty * article.price;
+                    total += itemTotal;
+                    message += `• ${article.name}\n  Qtà: ${qty} × €${article.price.toFixed(2)} = €${itemTotal.toFixed(2)}\n\n`;
+                }
+            });
+
+            if (total === 0) {
+                alert('Seleziona almeno un articolo!');
+                return;
+            }
+
+            message += `\n*━━━━━━━━━━━━━━━━━━*\n`;
+            message += `*TOTALE: €${total.toFixed(2)}*\n`;
+            message += `*━━━━━━━━━━━━━━━━━━*\n\n`;
+            message += `Data: ${new Date().toLocaleDateString('it-IT')}`;
+
+            const encodedMessage = encodeURIComponent(message);
+            const whatsappUrl = `https://wa.me/?text=${encodedMessage}`;
+            window.open(whatsappUrl, '_blank');
+        }
+
+        function shareEmail() {
+            let total = 0;
+            let emailBody = 'PREVENTIVO ARTICOLI\n\n';
+            
+            articles.forEach((article, index) => {
+                const qty = quantities[index];
+                if (qty > 0) {
+                    const itemTotal = qty * article.price;
+                    total += itemTotal;
+                    emailBody += `${article.name}\nQuantità: ${qty} × €${article.price.toFixed(2)} = €${itemTotal.toFixed(2)}\n\n`;
+                }
+            });
+
+            if (total === 0) {
+                alert('Seleziona almeno un articolo!');
+                return;
+            }
+
+            emailBody += `\n━━━━━━━━━━━━━━━━━━\n`;
+            emailBody += `TOTALE: €${total.toFixed(2)}\n`;
+            emailBody += `━━━━━━━━━━━━━━━━━━\n\n`;
+            emailBody += `Data: ${new Date().toLocaleDateString('it-IT')}`;
+
+            const subject = encodeURIComponent('Preventivo Articoli');
+            const body = encodeURIComponent(emailBody);
+            const mailtoUrl = `mailto:?subject=${subject}&body=${body}`;
+            window.location.href = mailtoUrl;
+        }
+
+        // Inizializzazione
+        initializeApp();
+    </script>
+</body>
+</html>
